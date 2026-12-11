@@ -1,0 +1,10 @@
+// The TiltRail score relay, a Cloudflare Worker.
+// "name" must stay the same as the Worker's name in the Cloudflare dashboard.
+// The GitHub token is NOT in this file. It is a secret named GITHUB_TOKEN, set in the dashboard.
+{
+  "name": "tiltrail-scores",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "preview_urls": false
+}
