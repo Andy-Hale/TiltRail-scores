@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TiltRail leaderboard</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1f; --dim:#6b6b70; --line:#e3e1da; --gold:#b8860b; --accent:#0a7d55; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141416; --card:#1e1e22; --ink:#ececee; --dim:#9a9aa2; --line:#2e2e34; --gold:#e3b341; --accent:#3ecf8e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  .sub { color: var(--dim); margin: 0 0 20px; }
+  .tabs { display:flex; gap:8px; margin: 0 0 18px; flex-wrap: wrap; }
+  .tabs button { font: inherit; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 10px; }
+  h2 { font-size: 1.05rem; margin: 0 0 2px; }
+  .how { color: var(--dim); font-size: .85rem; margin: 0 0 8px; }
+  table { width:100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 5px 0; border-top: 1px solid var(--line); }
+  td.r { width: 2.2em; color: var(--dim); }
+  td.t { font-family: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-weight: 700; letter-spacing: .08em; }
+  td.s { text-align: right; font-weight: 600; }
+  td.h { text-align: right; color: var(--dim); font-size: .82rem; white-space: nowrap; width: 1%; padding-left: 12px; }
+  tr:first-child td.r, tr:first-child td.t { color: var(--gold); }
+  .none { color: var(--dim); padding: 6px 0 8px; }
+  footer { color: var(--dim); font-size: .88rem; margin-top: 26px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>TiltRail leaderboard</h1>
+  <p class="sub" id="sub">Loading…</p>
+  <div class="tabs" id="tabs"></div>
+  <div class="grid" id="grid"></div>
+  <footer>
+    <p>A TiltRail sends its best scores only when its owner turns on <b>Settings &gt; Online &gt; Score Sync</b>. A board shows a 3-letter tag, the score, the kind of device and the date. Nothing else is stored.</p>
+    <p><a href="https://github.com/Andy-Hale/TiltRail">TiltRail</a> · <a href="https://github.com/Andy-Hale/TiltRail-scores">how this works, and the source</a></p>
+  </footer>
+</main>
+<script>
+// The games, in the order shown. The same ids as in relay/src/index.js.
+const GAMES = [
+  ["chase",  "Lumen Chase",                "highest score",  s => s],
+  ["lava",   "Lava",                       "highest score",  s => s],
+  ["recall", "Recall",                     "longest sequence", s => s],
+  ["summit", "Summit Putt",                "fewest strokes, 9 holes", s => s],
+  ["tracer", "Tracer",                     "highest team score", s => s],
+  ["along0", "Play Along: Hot Cross Buns", "fastest time", s => (s / 10).toFixed(1) + " s"],
+  ["along1", "Play Along: Mary's Lamb",    "fastest time", s => (s / 10).toFixed(1) + " s"],
+  ["along2", "Play Along: Twinkle",        "fastest time", s => (s / 10).toFixed(1) + " s"],
+  ["along3", "Play Along: Ode to Joy",     "fastest time", s => (s / 10).toFixed(1) + " s"],
+  ["along4", "Play Along: London Bridge",  "fastest time", s => (s / 10).toFixed(1) + " s"],
+  ["along5", "Play Along: Jingle Bells",   "fastest time", s => (s / 10).toFixed(1) + " s"],
+];
+const RAILS = [["g2", "G2 and E2"], ["bench", "Bench board"]];
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+let data = null, rails = "g2";
+
+function draw() {
+  const tabs = document.getElementById("tabs"), grid = document.getElementById("grid");
+  tabs.replaceChildren(); grid.replaceChildren();
+  for (const [id, name] of RAILS) {
+    const b = el("button", "", name); b.setAttribute("aria-pressed", id === rails); b.onclick = () => { rails = id; draw(); };
+    tabs.append(b);
+  }
+  for (const [id, title, how, fmt] of GAMES) {
+    const list = (data.boards && data.boards[id + "." + rails]) || [];
+    const sec = el("section"); sec.append(el("h2", "", title), el("p", "how", how));
+    if (!list.length) sec.append(el("div", "none", "No scores yet."));
+    else {
+      const t = el("table");
+      list.forEach((e, i) => {
+        const tr = el("tr");
+        tr.append(el("td", "r", i + 1), el("td", "t", e.tag), el("td", "s", fmt(e.score)), el("td", "h", e.hw + " · " + String(e.t).slice(0, 10)));
+        t.append(tr);
+      });
+      sec.append(t);
+    }
+    grid.append(sec);
+  }
+}
+async function load() {
+  const sub = document.getElementById("sub");
+  // The newest copy first (GitHub's raw file), then the copy that came with this page.
+  for (const url of ["https://raw.githubusercontent.com/Andy-Hale/TiltRail-scores/main/docs/scores.json", "scores.json"]) {
+    try {
+      const r = await fetch(url, { cache: "no-store" });
+      if (!r.ok) continue;
+      data = await r.json();
+      break;
+    } catch (e) { /* try the next one */ }
+  }
+  if (!data) { sub.textContent = "The scores could not be loaded. Please try again later."; return; }
+  sub.textContent = data.updated ? "Last score: " + new Date(data.updated).toLocaleString() : "No scores yet.";
+  draw();
+}
+load();
+</script>
+</body>
+</html>
